@@ -16,22 +16,39 @@
             border-radius: 2px;
             font-weight: 600;
         }
-        /* 桌機版左側欄(附表附件總覽 + 藥品快速導覽)固定在畫面上，不隨右側內容往下捲而上移。
-           全部以「元素 id」直接指定，不依賴 assets/tailwind.css 是否含有對應的 class：
-           - position:sticky + top：貼在標題列下方固定不動
-           - align-self:flex-start：避免在 flex 橫排容器中被拉伸成與右側等高（拉伸時 sticky 會失效）
-           - 明確高度：左欄固定為「視窗高度 - 上下留白」，內層藥品清單在欄內自行捲動 */
+        /* 桌機版左側欄(附表附件總覽 + 藥品快速導覽)：整個捲動過程維持在原地不動。
+           做法：aside 在版面中只當「佔位欄」(保留 24rem 寬度)，真正的內容放在 #sidebar-fixed，
+           用 position:fixed 釘在視窗上，不受頁面底部頁尾(footer)擠壓；
+           left / top 由底下的 JS 依實際版面計算。手機(<768px)維持原本的抽屜式，wrapper 不影響版面。
+           全部以 id 指定並加 !important，不依賴 assets/tailwind.css 是否含有對應 class。 */
+        #sidebar-fixed { display: contents; }
         @media (min-width: 768px) {
             #sidebar-container {
-                position: sticky !important;
-                top: 96px !important;
-                align-self: flex-start !important;
-                height: calc(100vh - 120px) !important;
+                position: relative !important;
+                transform: none !important;      /* transform 會讓 fixed 子元素改以 aside 為基準，必須取消 */
+                z-index: auto !important;
                 max-height: none !important;
-                display: flex !important;
-                flex-direction: column !important;
+                align-self: stretch !important;
+                flex-shrink: 0 !important;
             }
-            #sidebar-container > div.bg-white { flex: 1 1 auto !important; min-height: 0 !important; height: auto !important; }
+            #sidebar-fixed {
+                display: flex; flex-direction: column;
+                position: fixed; z-index: 40;
+                top: 96px; left: 0; width: 24rem;                 /* JS 會覆寫 top / left / width / height */
+                height: calc(100vh - 120px);
+            }
+            #sidebar-fixed > div.bg-white { flex: 1 1 auto !important; min-height: 0 !important; height: auto !important; }
+            /* 左欄固定後會蓋在頁尾左側，頁尾文字改為從左欄右側開始置中，避免被遮住 */
+            footer { padding-left: calc(max(0px, (100vw - 1600px) / 2) + 2rem + 24rem + 1.5rem); }
+        }
+        /* 彈出視窗的對照表：表格區塊自己有「上下 + 左右」捲動，橫向捲軸固定在可視區底部，
+           不必先把整個視窗捲到最底才看得到；表頭固定在上方，捲動時仍看得到欄位名稱。 */
+        #table-modal-body .table-responsive {
+            max-height: calc(90vh - 200px);
+            overflow: auto;
+        }
+        #table-modal-body .table-responsive thead th {
+            position: sticky; top: 0; z-index: 2; background: #f1f5f9;
         }
         /* Custom scrollbar for tables to enhance mobile experience */
         .table-responsive::-webkit-scrollbar {
@@ -138,6 +155,7 @@
         
         <!-- Left Column: Catalog / Quick Access (Desktop Sidebar & Mobile Drawer combined) -->
         <aside id="sidebar-container" class="fixed inset-y-0 left-0 w-[85vw] max-w-[22rem] bg-white z-50 p-4 shadow-xl border-r border-slate-200 transform -translate-x-full transition-transform duration-300 ease-in-out md:relative md:translate-x-0 md:shadow-none md:border-r-0 md:bg-transparent md:p-0 md:w-96 md:max-w-none md:flex md:flex-col md:max-h-[calc(100vh-140px)] md:sticky md:top-24">
+            <div id="sidebar-fixed">
 
             <!-- Quick link to the 附表附件 browsing page (opens in new tab) -->
             <a href="attachments.html" target="_blank" class="mb-4 flex items-center justify-between gap-2 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl px-4 py-3 shadow-sm transition-colors group shrink-0">
@@ -174,6 +192,7 @@
                     <!-- Javascript will populate this list -->
                 </div>
             </div>
+        </div><!-- /#sidebar-fixed -->
         </aside>
 
         <!-- Right/Main Column: Search and Results -->
@@ -12002,6 +12021,33 @@ V.矯正後視力介於0.05和0.5(含)之間。
             
             document.body.removeChild(textArea);
         }
+    </script>
+
+    <script>
+        // 桌機版左側欄固定定位：依「佔位欄」與標題列的實際位置，計算 fixed 欄位的 left / top / width / height。
+        (function () {
+            const aside = document.getElementById('sidebar-container');
+            const fixed = document.getElementById('sidebar-fixed');
+            const header = document.querySelector('header');
+            if (!aside || !fixed) return;
+            function place() {
+                if (window.innerWidth < 768) {      // 手機：抽屜式，清除行內定位
+                    ['left', 'top', 'width', 'height'].forEach(k => fixed.style[k] = '');
+                    return;
+                }
+                const r = aside.getBoundingClientRect();
+                const top = (header ? header.getBoundingClientRect().height : 73) + 16;
+                fixed.style.left = r.left + 'px';
+                fixed.style.width = r.width + 'px';
+                fixed.style.top = top + 'px';
+                fixed.style.height = 'calc(100vh - ' + (top + 24) + 'px)';
+            }
+            place();
+            window.addEventListener('resize', place);
+            window.addEventListener('load', place);
+            if (window.ResizeObserver) { new ResizeObserver(place).observe(document.body); }
+            setTimeout(place, 300);
+        })();
     </script>
 </body>
 </html>
