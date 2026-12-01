@@ -6,6 +6,19 @@
 <title>附表附件總覽｜健保給付規範快速查詢系統</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://unpkg.com/lucide@latest"></script>
+<style>
+    /* 長標題(含英文藥名、斜線、括號)沒有空格可斷行，會把表格撐寬，手機上「開啟」按鈕被擠出畫面。
+       這裡強制標題在任何位置可換行，並在手機寬度改成「卡片式」直向排列。 */
+    #att-table-body td { overflow-wrap: anywhere; word-break: break-word; }
+    @media (max-width: 640px) {
+        table, #att-table-body, #att-table-body tr, #att-table-body td { display: block; width: 100%; box-sizing: border-box; }
+        table thead { display: none; }
+        #att-table-body tr { padding: 12px 16px; }
+        #att-table-body td { padding: 2px 0 !important; text-align: left !important; }
+        #att-table-body td:last-child { margin-top: 8px; }
+        #att-table-body td:last-child a { display: flex; justify-content: center; width: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 14px; }
+    }
+</style>
 </head>
 <body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans">
 

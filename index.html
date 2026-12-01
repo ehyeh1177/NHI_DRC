@@ -16,6 +16,23 @@
             border-radius: 2px;
             font-weight: 600;
         }
+        /* 桌機版左側欄(附表附件總覽 + 藥品快速導覽)固定在畫面上，不隨右側內容往下捲而上移。
+           全部以「元素 id」直接指定，不依賴 assets/tailwind.css 是否含有對應的 class：
+           - position:sticky + top：貼在標題列下方固定不動
+           - align-self:flex-start：避免在 flex 橫排容器中被拉伸成與右側等高（拉伸時 sticky 會失效）
+           - 明確高度：左欄固定為「視窗高度 - 上下留白」，內層藥品清單在欄內自行捲動 */
+        @media (min-width: 768px) {
+            #sidebar-container {
+                position: sticky !important;
+                top: 96px !important;
+                align-self: flex-start !important;
+                height: calc(100vh - 120px) !important;
+                max-height: none !important;
+                display: flex !important;
+                flex-direction: column !important;
+            }
+            #sidebar-container > div.bg-white { flex: 1 1 auto !important; min-height: 0 !important; height: auto !important; }
+        }
         /* Custom scrollbar for tables to enhance mobile experience */
         .table-responsive::-webkit-scrollbar {
             height: 6px;
