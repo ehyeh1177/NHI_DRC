@@ -10666,7 +10666,7 @@ V.矯正後視力介於0.05和0.5(含)之間。
                 </div>
                 <div class="bg-slate-50 border-t border-slate-100 px-4 py-2 text-[10px] text-slate-500 flex items-center gap-1.5 shrink-0">
                     <i data-lucide="info" class="w-3.5 h-3.5 text-blue-500"></i>
-                    <span>* Ventana SP263 僅適用於檢測非小細胞肺癌或泌尿道上皮癌維持療法之 PD-L1 表現量。</span>
+                    <span>* Ventana SP263僅適用於檢測非小細胞肺癌、泌尿道上皮癌維持療法或食道鱗狀細胞癌</span>
                 </div>
             </div>
             `;
@@ -11183,7 +11183,7 @@ V.矯正後視力介於0.05和0.5(含)之間。
                 Object.keys(brandLabels).forEach(key => lines.push(`　• ${brandLabels[key]}：${row[key] || ''}`));
                 return lines.join('\n');
             }).join('\n\n');
-            return `【PD-L1 生物標記給付對照表】\n\n${body}\n\n※ Ventana SP263 僅適用於檢測非小細胞肺癌或泌尿道上皮癌維持療法之 PD-L1 表現量。`;
+            return `【PD-L1 生物標記給付對照表】\n\n${body}\n\n※ Ventana SP263僅適用於檢測非小細胞肺癌、泌尿道上皮癌維持療法或食道鱗狀細胞癌`;
         }
 
         const TABLE_TEXT_FORMATTERS = {
