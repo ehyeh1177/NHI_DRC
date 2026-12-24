@@ -323,7 +323,7 @@
                     <input type="text" id="edit-field-dates" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none font-mono" placeholder="例如：115/6/1" />
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-600 mb-1">給付規定內容 <span class="text-red-500">*</span>（每行一個項目，換行即分段；子項目可用 (1) 1. 等符號開頭會自動排版；以「備註」開頭的行會自動變成備註樣式，若想手動指定範圍，可用單獨一行 [NOTE] 開始、單獨一行 [/NOTE] 結束，中間不論內容或開頭符號都會整段變成備註樣式）</label>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">給付規定內容 <span class="text-red-500">*</span>（每行一個項目，換行即分段；子項目可用 (1) 1. 等符號開頭會自動排版；以「備註」開頭的行會自動變成備註樣式，若想手動指定範圍，可在開頭加 [NOTE]、結尾加 [/NOTE]（單獨成行或寫在同一行皆可），中間不論內容或開頭符號都會整段變成備註樣式）</label>
                     <textarea id="edit-field-content" rows="10" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono focus:ring-2 focus:ring-blue-500 focus:outline-none" placeholder="1.第一項給付條件...&#10;(1)子項目說明...&#10;2.第二項給付條件..."></textarea>
                 </div>
                 <div id="edit-field-error" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
@@ -10539,6 +10539,59 @@ V.矯正後視力介於0.05和0.5(含)之間。
             });
         }
 
+        // -----------------------------------------------------------------
+        // 備註框排版
+        // -----------------------------------------------------------------
+        // [NOTE] / [/NOTE] 可單獨成行，也可和內文寫在同一行；大小寫、全形括號皆可。
+        function normalizeNoteMarkers(content) {
+            return content.replace(/[\[［【]\s*(\/|／)?\s*NOTE\s*[\]］】]/gi,
+                (m, slash) => `\n[${slash ? '/' : ''}NOTE]\n`);
+        }
+
+        // 行首的項目符號：(1)、1.、Ⅰ.、II.、a.、一、、● 等
+        const NOTE_ITEM_RE = /^([(（]\s*[0-9a-zA-Zⅰ-ⅹ一二三四五六七八九十]{1,4}\s*[)）]|\d{1,2}[.．、](?!\d)|[Ⅰ-Ⅻⅰ-ⅻ][.、]?|(?:VIII|VII|III|II|IV|VI|IX|I|V|X|viii|vii|iii|ii|iv|vi|ix|i|v|x)[.．]|[A-Za-z][.．](?![A-Za-z]\.)|[一二三四五六七八九十]{1,3}、|[●•◎※▪])\s*/;
+
+        function noteItemType(marker) {
+            if (/^[(（]/.test(marker)) return /\d/.test(marker) ? 'paren-num' : 'paren-other';
+            if (/^\d/.test(marker)) return 'digit';
+            if (/^([Ⅰ-Ⅻ]|[IVX]+[.．])/.test(marker)) return 'roman';
+            if (/^([ⅰ-ⅻ]|[ivx]+[.．])/.test(marker)) return 'roman-lower';
+            if (/^[A-Za-z]/.test(marker)) return 'alpha';
+            if (/^[一二三四五六七八九十]/.test(marker)) return 'cjk';
+            return 'bullet';
+        }
+
+        // levels：這個備註框內目前的項目層次(依出現順序決定縮排深度)
+        function formatNoteLine(text, levels, highlightTerms) {
+            const deco = t => {
+                const { placeholderText, found } = linkifyAttachments(t);
+                return restoreAttachmentLinks(highlightText(placeholderText, highlightTerms), found);
+            };
+            const item = (body, extra) => {
+                const base = levels.base || 0; // 標題下的內容往右縮
+                const m = body.match(NOTE_ITEM_RE);
+                if (!m) {
+                    const indent = base + (levels.length ? (levels.length - 1) * 1.5 + 1.8 : 0);
+                    return `<div style="padding-left:${indent}em;margin-top:4px${extra}">${deco(body)}</div>`;
+                }
+                const type = noteItemType(m[1]);
+                const at = levels.indexOf(type);
+                if (at >= 0) levels.length = at + 1; else levels.push(type);
+                return `<div style="display:flex;column-gap:0.4em;padding-left:${base + (levels.length - 1) * 1.5}em;margin-top:4px${extra}">`
+                    + `<span style="flex:none;min-width:1.4em">${deco(m[1])}</span>`
+                    + `<span style="min-width:0;flex:1">${deco(body.slice(m[0].length))}</span></div>`;
+            };
+
+            // 「備註：備註1:」(Word 自動編號與內文重複)只顯示一次
+            const line = text.replace(/^備註\s*[：:]\s*(?=備註)/, '');
+            const label = line.match(/^((?:備註|註)\s*[0-9一二三四五六七八九十]{0,3}\s*[：:])\s*(.*)$/);
+            if (!label) return item(line, '');
+            levels.length = 0;
+            levels.base = 1.5;
+            const head = `<div style="margin-top:8px;font-weight:700;color:#92400e">${deco(label[1])}</div>`;
+            return head + (label[2] ? item(label[2], '') : '');
+        }
+
         function restoreAttachmentLinks(html, found) {
             html = restoreGeneralRuleLinks(html);
             if (found.length === 0) return html;
@@ -11258,7 +11311,7 @@ V.矯正後視力介於0.05和0.5(含)之間。
                 card.className = "bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden transition-all duration-300 hover:shadow-md hover:border-blue-300";
                 
                 // Process content text (split into lines/paragraphs, add highlights)
-                const originalParagraphs = item.content.split('\n');
+                const originalParagraphs = normalizeNoteMarkers(item.content).split('\n');
 
                 // A "備註/註：/註二：" line kicks off a note block. Source content often wraps a
                 // single note across several \n-separated lines (a real multi-paragraph note that
@@ -11333,6 +11386,7 @@ V.矯正後視力介於0.05和0.5(含)之間。
 
                 const processedParagraphs = [];
                 let noteParas = null; // holds accumulated <p> html for the currently-open note block
+                const noteLevels = []; // indentation levels inside the current note box
                 let noteOuterSnapshot = null; // { digit, paren, roman, alpha, ivx } frozen when the note opened
                 // The note can run its own nested numbering (e.g. its "1./2." items, or a "(1)/(2)"
                 // sub-list under one of those items). noteLocal tracks the last value seen INSIDE the
@@ -11350,12 +11404,14 @@ V.矯正後視力介於0.05和0.5(含)之間。
 
                 const flushNote = () => {
                     if (noteParas && noteParas.length) {
-                        processedParagraphs.push(`<div class="bg-amber-50/70 border-l-4 border-amber-400 p-3 my-2 text-slate-700 text-xs rounded-r-lg space-y-1.5">${noteParas.join('')}</div>`);
+                        processedParagraphs.push(`<div class="bg-amber-50/70 border-l-4 border-amber-400 p-3 my-2 text-slate-700 text-xs rounded-r-lg" style="line-height:1.7">${noteParas.join('')}</div>`);
                     }
                     noteParas = null;
                     noteOuterSnapshot = null;
                     noteLocal = null;
                     explicitNoteMode = false;
+                    noteLevels.length = 0;
+                    noteLevels.base = 0;
                 };
 
                 originalParagraphs.forEach(para => {
@@ -11376,10 +11432,7 @@ V.矯正後視力介於0.05和0.5(含)之間。
                         // Inside a hand-marked note: every line goes in verbatim (still gets
                         // highlighting/attachment-link handling), no auto-detection is applied.
                         if (rawTrimmed !== '') {
-                            const { placeholderText, found: attachRefs } = linkifyAttachments(rawTrimmed);
-                            let highlightedPara = highlightText(placeholderText, highlightTerms);
-                            highlightedPara = restoreAttachmentLinks(highlightedPara, attachRefs);
-                            noteParas.push(`<p class="mt-1">${highlightedPara}</p>`);
+                            noteParas.push(formatNoteLine(rawTrimmed, noteLevels, highlightTerms));
                         }
                         return;
                     }
@@ -11431,9 +11484,9 @@ V.矯正後視力介於0.05和0.5(含)之間。
                     const isNoteStart = trimmedPara.startsWith('備註') || trimmedPara.startsWith('註：') || trimmedPara.startsWith('註二：');
 
                     if (isNoteStart) {
-                        // A new note marker always starts a fresh box, even if one was already open.
-                        flushNote();
-                        noteParas = [`<p>${highlightedPara}</p>`];
+                        // 連續的「備註1／備註2」併在同一個框內
+                        if (!noteParas) noteParas = [];
+                        noteParas.push(formatNoteLine(trimmedPara, noteLevels, highlightTerms));
                         noteOuterSnapshot = Object.assign({}, lastOuter);
                         noteLocal = { digit: null, paren: null, roman: null, alpha: null, ivx: null };
                         return;
@@ -11452,7 +11505,7 @@ V.矯正後視力介於0.05和0.5(含)之間。
                                 // Continues the note's OWN nested numbering (e.g. its "(1)" is
                                 // followed by its "(2)") — stays inside the note no matter what.
                                 noteLocal[marker.type] = marker.value;
-                                noteParas.push(`<p class="mt-1">${highlightedPara}</p>`);
+                                noteParas.push(formatNoteLine(trimmedPara, noteLevels, highlightTerms));
                                 return;
                             }
                             const snapVal = noteOuterSnapshot[marker.type];
@@ -11465,13 +11518,13 @@ V.矯正後視力介於0.05和0.5(含)之間。
                                 // Doesn't continue either sequence — most commonly a restart at
                                 // 1./(1)/Ⅰ., i.e. the note starting its own nested sub-list.
                                 noteLocal[marker.type] = marker.value;
-                                noteParas.push(`<p class="mt-1">${highlightedPara}</p>`);
+                                noteParas.push(formatNoteLine(trimmedPara, noteLevels, highlightTerms));
                                 return;
                             }
                         } else {
                             // No recognisable marker (or a non-numeric one, e.g. Chinese/Latin
                             // lettered items our patterns don't parse) — plain continuation of the note.
-                            noteParas.push(`<p class="mt-1">${highlightedPara}</p>`);
+                            noteParas.push(formatNoteLine(trimmedPara, noteLevels, highlightTerms));
                             return;
                         }
                     }
@@ -12027,7 +12080,7 @@ V.矯正後視力介於0.05和0.5(含)之間。
                 return m;
             });
             formattedContent = formattedContent.replace(/\[ATTACH:([^\]]+)\]/g, (m, label) => `${label}（詳見附表附件）`);
-            textToCopy += formattedContent;
+            textToCopy += normalizeNoteMarkers(formattedContent).replace(/\n?\[\/?NOTE\]\n?/g, '\n').replace(/\n{2,}/g, '\n').trim();
             
             // Standard fallback due to iframe constraints
             const textArea = document.createElement("textarea");
