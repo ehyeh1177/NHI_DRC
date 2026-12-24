@@ -157,6 +157,15 @@
         <aside id="sidebar-container" class="fixed inset-y-0 left-0 w-[85vw] max-w-[22rem] bg-white z-50 p-4 shadow-xl border-r border-slate-200 transform -translate-x-full transition-transform duration-300 ease-in-out md:relative md:translate-x-0 md:shadow-none md:border-r-0 md:bg-transparent md:p-0 md:w-96 md:max-w-none md:flex md:flex-col md:max-h-[calc(100vh-140px)] md:sticky md:top-24">
             <div id="sidebar-fixed">
 
+            <!-- Quick link to the 藥品給付規定通則 page (opens in new tab) -->
+            <a href="general.html" target="_blank" class="mb-4 flex items-center justify-between gap-2 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl px-4 py-3 shadow-sm transition-colors group shrink-0">
+                <div class="flex items-center gap-2.5 text-slate-700 group-hover:text-blue-700">
+                    <i data-lucide="book-open" class="w-4 h-4 text-blue-600"></i>
+                    <span class="text-sm font-bold">藥品給付規定通則</span>
+                </div>
+                <i data-lucide="external-link" class="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-500"></i>
+            </a>
+
             <!-- Quick link to the 附表附件 browsing page (opens in new tab) -->
             <a href="attachments.html" target="_blank" class="mb-4 flex items-center justify-between gap-2 bg-white hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl px-4 py-3 shadow-sm transition-colors group shrink-0">
                 <div class="flex items-center gap-2.5 text-slate-700 group-hover:text-blue-700">
@@ -10507,7 +10516,7 @@ V.矯正後視力介於0.05和0.5(含)之間。
                 found.push(label);
                 return `\u0000ATT${found.length - 1}\u0000`;
             });
-            return { placeholderText: markReviewCodes(placeholderText), found };
+            return { placeholderText: markGeneralRules(markReviewCodes(placeholderText)), found };
         }
 
         // 條文中的「事審代碼」(如 事審代碼C34P1、事審代碼：C50P4) 用紅色框線與淡紅底色標示（用行內 style，不依賴 assets/tailwind.css 是否含有該 class），
@@ -10517,7 +10526,21 @@ V.矯正後視力介於0.05和0.5(含)之間。
                 m => `<span style="display:inline-block;padding:0 6px;margin:0 2px;border:1.5px solid #dc2626;border-radius:4px;background:#fee2e2;color:#b91c1c;font-weight:700;white-space:nowrap;text-indent:0;">${m}</span>`);
         }
 
+        // 條文中的「通則X」(藥品給付規定通則第X點) 連到 general.html#通則X。
+        // 先用前後控制字元包住，讓關鍵字標示仍可作用在文字上，最後再換成連結。
+        function markGeneralRules(text) {
+            return text.replace(/通則(十[一二]?|[一二三四五六七八九])/g, '\u0001$&\u0002');
+        }
+
+        function restoreGeneralRuleLinks(html) {
+            return html.replace(/\u0001([\s\S]*?)\u0002/g, (m, inner) => {
+                const key = inner.replace(/<[^>]*>/g, '');
+                return `<a href="general.html#${encodeURIComponent(key)}" target="_blank" rel="noopener" title="查看藥品給付規定${key}" class="text-blue-700 font-semibold underline underline-offset-2 hover:text-blue-900" style="text-decoration:underline">${inner}</a>`;
+            });
+        }
+
         function restoreAttachmentLinks(html, found) {
+            html = restoreGeneralRuleLinks(html);
             if (found.length === 0) return html;
             return html.replace(/\u0000ATT(\d+)\u0000/g, (m, idx) => {
                 const label = found[parseInt(idx, 10)];
